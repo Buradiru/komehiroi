@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コメ拾いライブ 使い方</title>
+<style>
+  :root { color-scheme: light dark;
+    --paper: light-dark(#f4f5f7, #16181d); --ink: light-dark(#1c1f26, #e9ebf0); --mute: light-dark(#666d7c, #99a0ae);
+    --hair: light-dark(#d8dbe2, #2d313a); --gold: #f2b705; --cream: #fffcee; --card-ink: #2b2415;
+    --ui: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "ヒラギノ角ゴシック", "Noto Sans JP", "Yu Gothic UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.85 var(--ui); }
+  main { max-width: 720px; margin: 0 auto; padding: 36px 22px 64px; }
+  h1 { font-size: 26px; line-height: 1.4; margin: 0 0 6px; }
+  h1::after { content: ""; display: block; width: 2.2em; height: 3px; margin-top: 4px; background: var(--gold); border-radius: 2px; }
+  .lead { color: var(--mute); margin: 14px 0 0; }
+  h2 { font-size: 19px; margin: 48px 0 10px; padding-top: 18px; border-top: 1px solid var(--hair); }
+  h3 { font-size: 16px; margin: 26px 0 6px; }
+  ol, ul { padding-left: 1.4em; margin: 8px 0; }
+  li { margin: 4px 0; }
+  li::marker { color: var(--mute); }
+  .ui { font-weight: 700; }
+  .note { color: var(--mute); font-size: 14px; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  .card { display: inline-block; padding: 4px 12px; border: 2px solid var(--gold); border-radius: 12px; background: var(--cream); color: var(--card-ink); font-weight: 700; }
+  .card.wait { border-style: dashed; background: none; color: var(--ink); }
+  dl { margin: 0; }
+  dt { font-weight: 700; margin-top: 18px; }
+  dd { margin: 4px 0 0; }
+  kbd { font: inherit; font-size: 14px; padding: 0 6px; border: 1px solid var(--hair); border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>コメ拾いライブ 使い方</h1>
+  <p class="lead">YouTube のライブで、あなたが声に出して読んだコメントを見つけて、配信画面にカードで出します。お金はかかりません。使うのは Chrome か Edge と、OBS Studio（28 以降）です。</p>
+
+  <h2>開き方</h2>
+  <ol>
+    <li>ZIP を右クリックして「すべて展開」し、できたフォルダを「ドキュメント」などに置きます。</li>
+    <li>フォルダの中の <span class="ui">index.html</span> を右クリック →「プログラムから開く」→ Chrome（または Edge）。</li>
+    <li>開いた画面をブックマークしておくと、次から楽です。</li>
+  </ol>
+
+  <h2 id="key">準備 1：YouTube のAPIキーを作る</h2>
+  <p>ライブのチャットを読むための「鍵」です。無料で、クレジットカードの登録もいりません。</p>
+  <ol>
+    <li><a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud コンソール</a> を開き、Google アカウントでログインします。</li>
+    <li>画面上の「プロジェクトを選択」→「新しいプロジェクト」で、名前（例：komehiroi）を入れて作ります。</li>
+    <li>「APIとサービス」→「ライブラリ」で <span class="ui">YouTube Data API v3</span> を探して「有効にする」を押します。</li>
+    <li>「APIとサービス」→「認証情報」→「認証情報を作成」→「APIキー」を押します。</li>
+    <li>できたキーの編集画面で「APIの制限」を「キーを制限」にして、<span class="ui">YouTube Data API v3</span> だけにチェックします。</li>
+    <li>同じ画面の「アプリケーションの制限」で「ウェブサイト」を選び、<span class="ui">https://buradiru.github.io/*</span> を足して保存します。キーがもれても、ほかのサイトからは使えなくなります（ZIP から開いて使うときは、この制限は「なし」にしてください）。</li>
+    <li>キーをコピーして、コメ拾いライブの「準備」の 1 に貼ります。</li>
+  </ol>
+  <p class="note">キーは人に見せないでください。見せてしまったときは、同じ画面でキーを消して作り直せます。1日に使える量（1万ユニット）は、日本時間の夕方4〜5時に戻ります。</p>
+
+  <h2>準備 2：OBS とつなぐ</h2>
+  <ol>
+    <li>OBS の「ツール」→「WebSocket サーバー設定」を開きます。</li>
+    <li>「WebSocket サーバーを有効にする」にチェックを入れます。「認証を有効にする」は必ずオンのままにしてください。オフにすると、同じネットワークの人やほかのWebページから OBS を操作されるおそれがあります。</li>
+    <li>「接続情報を表示」でパスワードをコピーし、コメ拾いライブの「準備」の 2 に貼って「OBS につなぐ」を押します。</li>
+  </ol>
+
+  <h2>準備 3：OBS にカードの画面を足す</h2>
+  <ol>
+    <li>コメ拾いライブの「準備」の 3 で「コピー」を押します。</li>
+    <li>OBS の「ソース」の＋ →「ブラウザ」を選び、名前を「コメ拾いライブ」にします。</li>
+    <li>「ローカルファイル」のチェックは外したまま、URL の欄に貼ります。幅は 1920、高さは 1080 にします。</li>
+    <li>効果音を配信に入れるときは「OBSで音声を制御する」にチェックを入れます。</li>
+    <li>ソースの並びで、アバターより上に置きます。</li>
+  </ol>
+  <p class="note">この URL には OBS のパスワードが入っています。人に見せたり、配信に映したりしないでください（コメ拾いライブの画面では伏せて表示しています）。パスワードを変えたときは、もう一度コピーして貼り直してください。</p>
+
+  <h2>準備 4：カードの出る場所を決める</h2>
+  <p>「準備」の 4 で、頭の位置（横・縦）を動かすと、OBS に丸い印が出ます。印をアバターの頭に重ねてください。カードは頭の横に出ます。</p>
+
+  <h2>配信のとき</h2>
+  <ol>
+    <li>YouTube で配信を始めます。</li>
+    <li>コメ拾いライブの「配信」で、ライブの URL を貼って「はじめる」を押します。マイクを使ってよいか聞かれたら「許可」。</li>
+    <li>コメントを声に出して読むと、カードが出ます。</li>
+    <li>配信が終わったら「止める」を押します。</li>
+  </ol>
+  <p>「拾ったコメント」の見方：</p>
+  <ul>
+    <li><span class="card">金色の枠</span> 配信に出したコメント。まちがいなら「取り消す」。</li>
+    <li><span class="card wait">点線の枠</span> 読んだかもしれないコメント。出すなら「出す」。</li>
+  </ul>
+  <p>チャットのコメントを押しても、カードで出せます。自動で出したくない日は「ボタンで出す」にしてください。</p>
+
+  <h3>うまく拾ってもらうコツ</h3>
+  <ul>
+    <li>コメントは、書かれたとおりに読むと見つけやすくなります。</li>
+    <li>ヘッドホンを使ってください。スピーカーの音（ゲームやBGM）を拾うと、まちがえやすくなります。</li>
+    <li>コメ拾いライブの画面は、別のウィンドウにして開いたままにします。タブを閉じると止まります。</li>
+  </ul>
+
+  <h2>うまくいかないとき</h2>
+  <dl>
+    <dt>声が文字にならない</dt>
+    <dd>Chrome か Edge で開いているか確かめてください。アドレスバーの左のアイコンから、マイクを「許可」にします。Windows の「設定」→「プライバシーとセキュリティ」→「マイク」で、ブラウザがマイクを使えるようにします。「準備」→「そのほか」で、使うマイクを選べます。</dd>
+    <dt>チャットが来ない</dt>
+    <dd>APIキーが正しいか、配信が始まっているか（予約しただけでは読めません）、チャットがオンになっているかを確かめてください。1日の上限に達したときは、夕方4〜5時まで待つか、「チャットを読みに行く間隔」を長くしてください。</dd>
+    <dt>OBS にカードが出ない</dt>
+    <dd>OBS の WebSocket サーバーが有効か、パスワードが合っているかを確かめてください。ブラウザソースの URL を貼り直し、ソースがアバターより上にあるか見てください。</dd>
+    <dt>関係ないコメントが出る</dt>
+    <dd>「ボタンで出す」にすると、全部ボタンで選べます。出したくない言葉は「準備」→「そのほか」の「カードに出さない言葉」に入れてください。</dd>
+    <dt>効果音が配信に入らない・大きい</dt>
+    <dd>ブラウザソースの「OBSで音声を制御する」にチェックを入れて、OBS の音声ミキサーで音量を変えます。「準備」の 4 の「効果音」でも変えられます。</dd>
+  </dl>
+
+  <h2>声とデータのあつかい</h2>
+  <ul>
+    <li>声を文字にするのは、ブラウザの音声認識です。Chrome では Google、Edge では Microsoft の音声認識に声が送られます。対応しているブラウザでは「声をこのPCの中だけで文字にする」を選ぶと、声を外に送りません。</li>
+    <li>コメ拾いライブ自体にはサーバーがありません。APIキー・パスワード・設定は、このPCのブラウザの中にだけ保存されます。</li>
+    <li>カードにリスナーの名前は出しません（「準備」で出すこともできます）。</li>
+    <li>YouTube で消されたコメントや、ブロックされた人のコメントは、チャットと拾ったコメントから消し、配信のカードも取り下げます。</li>
+    <li>コメ拾いライブは <span class="ui">https://buradiru.github.io/komehiroi/</span> から開いてください。ほかの場所に置かれたコピーは、中身が書きかえられているおそれがあります。</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://www.googleapis.com ws://127.0.0.1:* ws://localhost:*; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コメ拾いライブ</title>
+<style>
+  /* 金色は「配信に出たコメント」だけに使う。ほかは墨色と灰色。 */
+  :root { color-scheme: light dark;
+    --paper: light-dark(#f4f5f7, #16181d); --ink: light-dark(#1c1f26, #e9ebf0); --mute: light-dark(#666d7c, #99a0ae);
+    --hair: light-dark(#d8dbe2, #2d313a); --field: light-dark(#ffffff, #1d2027);
+    --gold: #f2b705; --gold-deep: light-dark(#8a6200, #ffcf3d); --cream: #fffcee; --card-ink: #2b2415;
+    --ok: light-dark(#1e8e3e, #5bd08a); --err: light-dark(#c5221f, #ff7a70);
+    --ui: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "ヒラギノ角ゴシック", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    --card: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.6 var(--ui); }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ボタンと入力 */
+  .btn { min-height: 40px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--hair); background: var(--field); cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--mute); }
+  .btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 700; }
+  .btn.stop { background: var(--field); color: var(--err); border-color: var(--err); font-weight: 700; }
+  .btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; }
+  .link { border: 0; background: none; padding: 4px 2px; color: var(--mute); font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--ink); }
+  input[type=text], input[type=password], input[type=url], select { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 6px; background: var(--field); font-size: 16px; }
+  input::placeholder { color: var(--mute); opacity: .75; }
+  label.f { display: block; font-size: 13px; color: var(--mute); margin: 0 0 4px; }
+  .hint { font-size: 13px; color: var(--mute); margin: 6px 0 0; }
+
+  /* 上の帯 */
+  .bar { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 1px solid var(--hair); }
+  .bar-in { max-width: 1120px; margin: 0 auto; padding: 0 20px; height: 52px; display: flex; align-items: center; gap: 24px; }
+  .brand { font-weight: 700; font-size: 16px; letter-spacing: .04em; white-space: nowrap; }
+  .brand::after { content: ""; display: block; height: 3px; margin-top: 1px; background: var(--gold); border-radius: 2px; width: 2.2em; }
+  .tabs { display: flex; gap: 4px; height: 100%; }
+  .tab { border: 0; background: none; padding: 0 10px; height: 100%; cursor: pointer; color: var(--mute); font-weight: 700; border-bottom: 2px solid transparent; }
+  .tab[aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); }
+  .lamps { margin: 0 0 0 auto; padding: 0; list-style: none; display: flex; gap: 18px; font-size: 13px; }
+  .lamps li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .lamps .lt { color: var(--mute); }
+  .lamp { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--mute); flex: none; }
+  .lamp.ok { background: var(--ok); border-color: var(--ok); }
+  .lamp.wait { background: var(--gold); border-color: var(--gold); }
+  .lamp.err { background: var(--err); border-color: var(--err); }
+
+  .page { max-width: 1120px; margin: 0 auto; padding: 20px 20px 40px; }
+
+  /* 配信の画面 */
+  .run { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--hair); border-radius: 6px; overflow: hidden; background: var(--field); }
+  .seg button { border: 0; background: none; height: 38px; padding: 0 14px; cursor: pointer; color: var(--mute); white-space: nowrap; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: var(--paper); font-weight: 700; }
+  .msg { min-height: 1.6em; margin: 8px 0 0; font-size: 14px; color: var(--err); }
+  .msg.info { color: var(--mute); }
+
+  .voice { margin-top: 18px; padding: 4px 0 18px; border-bottom: 1px solid var(--hair); }
+  .voice .cap { margin: 0; font-size: 24px; line-height: 1.5; font-weight: 700; min-height: 1.5em; overflow-wrap: anywhere; }
+  .voice .cap .interim { color: var(--mute); font-weight: 400; }
+  .lane-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--mute); }
+  .lane-h small { font-weight: 400; }
+
+  .lanes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 40px; margin-top: 18px; }
+  .lane { display: flex; flex-direction: column; min-height: 0; }
+  .list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+  .chat .list { height: calc(100dvh - 330px); min-height: 260px; }
+  .picked .list { height: calc(100dvh - 360px); min-height: 260px; }
+
+  /* チャット：線や箱を使わず、時刻の列でそろえる */
+  .row { display: grid; grid-template-columns: 3.1em minmax(0, 1fr); gap: 10px; width: 100%; padding: 5px 6px; border: 0; border-radius: 4px; background: none;
+    text-align: left; cursor: pointer; font-size: 14px; line-height: 1.5; }
+  .row:hover { background: light-dark(#e9ebf0, #22252d); }
+  .row .tm { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .row .amt { color: var(--gold-deep); font-weight: 700; margin-right: .4em; }
+  .row.on .tx { text-decoration: underline 3px var(--gold); text-underline-offset: 4px; }
+  .empty { color: var(--mute); font-size: 14px; padding: 6px; }
+
+  /* 拾ったコメント：配信に出るカードと同じ形。点線＝まだ出していない、金色＝出した */
+  .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 8px 0; }
+  .pick + .pick { border-top: 1px dashed var(--hair); }
+  .card { position: relative; justify-self: start; max-width: 100%; padding: 7px 14px; border-radius: 12px; font: 700 16px/1.4 var(--card);
+    border: 2px solid var(--gold); background: var(--cream); color: var(--card-ink); overflow-wrap: anywhere; }
+  .card .badge { margin-left: .5em; padding: 0 .5em; border: 1.5px solid var(--gold); border-radius: 1em; font-size: 12px; color: #6e4a00; background: #fff3c9; white-space: nowrap; }
+  .pick.wait .card { border-style: dashed; background: none; color: var(--ink); }
+  .pick.wait .card .badge { background: none; color: var(--gold-deep); }
+  .pick.off .card { border-color: var(--hair); background: none; color: var(--mute); text-decoration: line-through; }
+  .pick .acts { display: flex; gap: 6px; align-items: center; }
+  .pick .when { grid-column: 1 / -1; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .quota { font-size: 12px; color: var(--mute); margin: 10px 0 0; }
+
+  /* 準備：上から順にやる手順なので番号をつける */
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: st; max-width: 760px; }
+  .step { counter-increment: st; display: grid; grid-template-columns: 3rem minmax(0, 1fr); padding: 22px 0; border-bottom: 1px solid var(--hair); }
+  .step::before { content: counter(st); font-size: 28px; line-height: 1; font-weight: 700; color: var(--mute); opacity: .45; font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .step.done::before { content: "✓"; color: var(--ok); opacity: 1; }
+  .step h2 { margin: 0 0 4px; font-size: 17px; }
+  .step h2 .st { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--ok); }
+  .step p { margin: 0 0 12px; color: var(--mute); font-size: 14px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+  .ranges { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 32px; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  .file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .file:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .file-name { font-size: 13px; color: var(--mute); }
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .inline > input { flex: 1 1 240px; }
+  .rng { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 4.2em; gap: 10px; align-items: center; font-size: 14px; }
+  .rng output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mute); }
+  input[type=range] { width: 100%; accent-color: var(--ink); }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+  .check input { margin-top: .3em; accent-color: var(--ink); }
+  .more { max-width: 760px; margin-top: 30px; }
+  .more h2 { font-size: 15px; margin: 0 0 12px; }
+  .more > div { margin-bottom: 16px; }
+  .foot { max-width: 760px; color: var(--mute); font-size: 13px; margin-top: 28px; }
+  .foot a { color: inherit; }
+
+  @media (max-width: 820px) {
+    .lamps .lt { display: none; }
+    .lanes { grid-template-columns: minmax(0, 1fr); }
+    .picked { order: -1; margin-bottom: 24px; }
+    .chat .list, .picked .list { height: auto; min-height: 0; max-height: 50vh; }
+    .run { grid-template-columns: minmax(0, 1fr) auto; }
+    .run .seg { grid-column: 1 / -1; justify-self: start; }
+  }
+  @media (max-width: 520px) { .bar-in { gap: 12px; padding: 0 12px; } .page { padding: 14px 12px 32px; } .voice .cap { font-size: 20px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">コメ拾いライブ</div>
+    <nav class="tabs" role="tablist" aria-label="画面">
+      <button class="tab" role="tab" id="tab-live" aria-selected="true" aria-controls="live">配信</button>
+      <button class="tab" role="tab" id="tab-setup" aria-selected="false" aria-controls="setup">準備</button>
+    </nav>
+    <ul class="lamps" aria-live="polite">
+      <li><span class="lamp" id="d-asr"></span>声<span class="lt" id="s-asr">止まっています</span></li>
+      <li><span class="lamp" id="d-yt"></span>チャット<span class="lt" id="s-yt">止まっています</span></li>
+      <li><span class="lamp" id="d-obs"></span>OBS<span class="lt" id="s-obs">つないでいません</span></li>
+    </ul>
+  </div>
+</header>
+
+<main class="page" id="live" role="tabpanel" aria-labelledby="tab-live">
+  <div class="run">
+    <input type="url" id="url" aria-label="YouTube のライブのURL" placeholder="YouTube のライブのURLを貼る" autocomplete="off">
+    <button class="btn primary" id="btn-start">はじめる</button>
+    <div class="seg" role="group" aria-label="コメントの出し方">
+      <button id="m-auto" aria-pressed="true">自動で出す</button>
+      <button id="m-manual" aria-pressed="false">ボタンで出す</button>
+    </div>
+  </div>
+  <p class="msg" id="msgbar" role="status"></p>
+
+  <section class="voice" aria-labelledby="h-voice">
+    <h2 class="lane-h" id="h-voice">いま話していること</h2>
+    <p class="cap" id="now" aria-live="polite">—</p>
+  </section>
+
+  <div class="lanes">
+    <section class="lane chat" aria-labelledby="h-chat">
+      <h2 class="lane-h" id="h-chat">チャット<small>押すとカードで出せます</small></h2>
+      <ol class="list" id="feed"><li class="empty">「はじめる」を押すと、ここにチャットが流れます。</li></ol>
+    </section>
+    <section class="lane picked" aria-labelledby="h-picked">
+      <h2 class="lane-h" id="h-picked">拾ったコメント<small>点線は、まだ出していないもの</small></h2>
+      <ol class="list" id="cands"><li class="empty">コメントを声に出して読むと、ここに出ます。</li></ol>
+      <p class="quota" id="quota"></p>
+    </section>
+  </div>
+</main>
+
+<main class="page" id="setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
+  <ol class="steps">
+    <li class="step" id="st-key">
+      <div>
+        <h2>YouTube のAPIキーを入れる<span class="st" id="st-key-s"></span></h2>
+        <p>ライブのチャットを読むのに使います。無料で作れます。作り方は <a href="使い方.html#key" target="_blank">使い方</a> にあります。</p>
+        <div class="grid2">
+          <div><label class="f" for="key">APIキー</label><input type="password" id="key" autocomplete="off" placeholder="AIza で始まる文字"></div>
+          <div><label class="f" for="poll">チャットを読みに行く間隔</label>
+            <select id="poll">
+              <option value="3">3秒ごと（1日 約1.7時間まで）</option>
+              <option value="5">5秒ごと（1日 約2.8時間まで）</option>
+              <option value="8">8秒ごと（1日 約4.4時間まで）</option>
+              <option value="10">10秒ごと（1日 約5.5時間まで）</option>
+            </select></div>
+        </div>
+        <p class="hint">YouTube のAPIは1日に使える量が決まっています。長く配信する日は、間隔を長くしてください。</p>
+      </div>
+    </li>
+    <li class="step" id="st-obs">
+      <div>
+        <h2>OBS とつなぐ<span class="st" id="st-obs-s"></span></h2>
+        <p>OBS の「ツール」→「WebSocket サーバー設定」で、サーバーを有効にして、パスワードを見てください。</p>
+        <div class="grid2">
+          <div><label class="f" for="pw">パスワード</label><input type="password" id="pw" autocomplete="off"></div>
+          <div><label class="f" for="port">ポート</label><input type="text" id="port" inputmode="numeric" value="4455"></div>
+        </div>
+        <div class="inline" style="margin-top:12px"><button class="btn" id="btn-obs">OBS につなぐ</button></div>
+      </div>
+    </li>
+    <li class="step" id="st-src">
+      <div>
+        <h2>OBS にカードの画面を足す<span class="st" id="st-src-s"></span></h2>
+        <p>OBS の「ソース」の＋ →「ブラウザ」で、下のURLを貼ります。幅 1920・高さ 1080。効果音を配信に入れるときは「OBSで音声を制御する」にチェック。</p>
+        <div class="inline"><input type="text" id="ovurl" readonly aria-label="OBS に貼るURL"><button class="btn" id="btn-copy">コピー</button></div>
+      </div>
+    </li>
+    <li class="step" id="st-pos">
+      <div>
+        <h2>カードの出る場所を決める<span class="st" id="st-pos-s"></span></h2>
+        <p>カードは、あなた（アバター）の頭の横に出ます。OBS を見ながら、頭の位置に合わせてください。</p>
+        <div class="ranges">
+          <div class="rng"><label for="hx">頭の位置（横）</label><input type="range" id="hx" min="0" max="100" value="50"><output id="hx-v">50%</output></div>
+          <div class="rng"><label for="hy">頭の位置（縦）</label><input type="range" id="hy" min="0" max="100" value="40"><output id="hy-v">40%</output></div>
+          <div class="rng"><label for="dist">頭からのはなれ</label><input type="range" id="dist" min="2" max="30" value="11"><output id="dist-v">11%</output></div>
+          <div class="rng"><label for="scale">大きさ</label><input type="range" id="scale" min="60" max="160" value="100"><output id="scale-v">100%</output></div>
+          <div class="rng"><label for="vol">効果音</label><input type="range" id="vol" min="0" max="100" value="60"><output id="vol-v">60%</output></div>
+          <div class="rng"><label for="hold">見せる長さ</label><input type="range" id="hold" min="2" max="8" step="0.5" value="3.5"><output id="hold-v">3.5秒</output></div>
+        </div>
+        <div class="inline" style="margin-top:12px">
+          <button class="btn" id="btn-mark">OBS に頭の位置の印を出す</button>
+          <label class="check"><input type="checkbox" id="names"> カードにリスナーの名前を出す</label>
+        </div>
+      </div>
+    </li>
+    <li class="step" id="st-try">
+      <div>
+        <h2>試してみる<span class="st" id="st-try-s"></span></h2>
+        <p>OBS や YouTube がなくても試せます。先に「カードの見え方を見る」を開くと、配信に出る動きも見られます。</p>
+        <div class="inline">
+          <button class="btn" id="btn-preview">カードの見え方を見る</button>
+          <button class="btn" id="btn-demo">デモを流す（35秒）</button>
+        </div>
+        <div class="grid2" style="margin-top:14px">
+          <div><label class="f" for="tc">チャットに書いたことにする</label>
+            <div class="inline"><input type="text" id="tc" placeholder="例：今日のごはん何？"><button class="btn small" id="btn-tc">足す</button></div></div>
+          <div><label class="f" for="ts">声に出したことにする</label>
+            <div class="inline"><input type="text" id="ts" placeholder="例：今日のごはん何？って、カレーだよ"><button class="btn small" id="btn-ts">足す</button></div></div>
+        </div>
+        <div style="margin-top:14px"><span class="f" style="display:block;font-size:13px;color:var(--mute);margin-bottom:4px">録音したファイルで、声が文字になるか試す（音は鳴りません）</span>
+          <div class="inline"><input type="file" id="af" class="file" accept="audio/*,video/*"><label for="af" class="btn" style="display:inline-flex;align-items:center">ファイルを選ぶ</label><span class="file-name" id="af-name"></span></div>
+          <p class="hint" id="af-note"></p></div>
+      </div>
+    </li>
+  </ol>
+
+  <section class="more" aria-labelledby="h-more">
+    <h2 id="h-more">そのほか</h2>
+    <div><label class="f" for="src">声を聞くマイク</label><select id="src" style="max-width:420px"><option value="mic">いつものマイク</option></select>
+      <p class="hint">ゲームやBGMの音を拾わないよう、マイクだけを選んでください（ヘッドホンがおすすめ）。</p></div>
+    <div><label class="f" for="ng">カードに出さない言葉（「、」で区切る）</label><input type="text" id="ng" placeholder="例：住所、電話番号" style="max-width:560px"></div>
+    <div><label class="check"><input type="checkbox" id="local"> 声をこのPCの中だけで文字にする（対応しているブラウザだけ。はじめに日本語のデータを入れます）</label></div>
+    <div><button class="btn small" id="btn-save">今日出したカードの記録を保存（CSV）</button></div>
+  </section>
+
+  <p class="foot">声を文字にするのは、ブラウザの音声認識です。Chrome では声が Google の音声認識に送られます。APIキーとパスワードは、このPCのブラウザの中にだけ保存します。<a href="使い方.html" target="_blank">使い方とよくある質問</a></p>
+</main>
+
+<script src="js/timer.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/link.js"></script>
+<script src="js/asr.js"></script>
+<script src="js/yt.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

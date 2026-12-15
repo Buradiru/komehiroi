@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コメ拾いライブ（OBS用）</title>
+<style>
+  :root { --gold: #ffc21a; --glow: #ffe066; --fill: #fffcee; --ink: #2b2415; --font: "Hiragino Maru Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: var(--font); }
+  #stage { position: fixed; inset: 0; pointer-events: none; }
+  .pill { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; color: #fff;
+    padding: .18em .55em; border-radius: .7em; border: .12em solid transparent;
+    text-shadow: 0 0 .12em #000, 0 0 .12em #000, .06em .06em 0 #000; will-change: transform, opacity; }
+  .pill.lit { border-color: var(--gold); background: rgba(40, 28, 0, .55);
+    box-shadow: 0 0 .4em .15em var(--glow), inset 0 0 .3em rgba(255, 224, 102, .6); }
+  .ghost { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; color: var(--glow); opacity: .5;
+    padding: .18em .55em; border-radius: .7em; filter: blur(1px); will-change: transform, opacity; }
+  .card { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .45em; will-change: transform, opacity; }
+  .icon { flex: none; width: 2.6em; height: 2.6em; border-radius: 50%; border: .14em solid var(--gold); display: grid; place-items: center; background: #fff; box-shadow: 0 .1em .3em rgba(0,0,0,.35); }
+  .icon svg { width: 72%; height: 72%; }
+  .bubble { position: relative; background: var(--fill); color: var(--ink); font-weight: 800; line-height: 1.3;
+    padding: .5em .8em; border-radius: .8em; border: .14em solid var(--gold);
+    box-shadow: 0 0 .5em rgba(255, 194, 26, .55), 0 .2em .5em rgba(0,0,0,.35); }
+  .bubble .tx { display: -webkit-box; max-width: 11em; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .card.right .bubble::before, .card.left .bubble::after { content: ""; position: absolute; top: 50%; width: .7em; height: .7em; background: var(--fill);
+    border: .14em solid var(--gold); transform: translateY(-50%) rotate(45deg); }
+  .card.right .bubble::before { left: -.45em; border-top: 0; border-right: 0; }
+  .card.left .bubble::after { right: -.45em; border-bottom: 0; border-left: 0; }
+  .card.left { flex-direction: row-reverse; }
+  .badge { position: absolute; top: -.75em; right: -.3em; font-size: .62em; font-weight: 800; color: #6e4a00; background: #fff3c9;
+    border: .14em solid var(--gold); border-radius: 1em; padding: .05em .55em; }
+  .name { display: block; font-size: .55em; color: #7a6a40; font-weight: 700; margin-bottom: .1em; }
+  .mark { position: absolute; width: 2.4em; height: 2.4em; margin: -1.2em 0 0 -1.2em; border: .15em dashed var(--gold); border-radius: 50%; }
+  .mark span { position: absolute; top: 2.6em; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .45em; font-weight: 800; color: #fff; text-shadow: 0 0 .2em #000; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="js/link.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/overlay.js"></script>
+</body>
+</html>
